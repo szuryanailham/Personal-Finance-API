@@ -1518,7 +1518,36 @@ POST /api/financial-setup/skip
 
 **Authentication**: Required
 
-Marks the setup as completed and leaves both opening balances at `0`. The call is idempotent: calling it again, or calling it after the setup is already completed, returns `200` with the current state and changes nothing.
+Marks the setup as completed and leaves both opening balances at `0` for users who are still in setup. Repeat calls return `200` with the current state. Users can still submit the Koku Research form after skipping.
+
+### Submit Koku Research
+
+```http
+PUT /api/users/me/reach
+```
+
+Bearer authentication is required.
+
+```json
+{
+  "occupation": { "code": "EMPLOYEE" },
+  "moneyChallenge": { "code": "OTHER", "otherText": "Sulit pisah uang usaha dan pribadi" },
+  "monthlyGoal": { "code": "START_SAVING" },
+  "openingBalances": { "balance": 5000000, "savings": 2000000 }
+}
+```
+
+All four objects are required. Each choice requires a nonblank `code` of up to 100 characters. A choice with code `OTHER` requires nonblank `otherText` of up to 1,000 characters. Opening balances follow the same validation and zero defaults as Complete Financial Setup.
+
+Submitting saves one research response per user and initializes the accounts if financial setup is pending. Repeat submissions update the research response and preserve the accounts' existing opening balances. The endpoint returns HTTP 200 with `{"data":{"completed":true}}`.
+
+### Get Koku Research Status
+
+```http
+GET /api/users/me/reach
+```
+
+Bearer authentication is required. HTTP 200 returns `{"data":{"completed":true}}` once the authenticated user has submitted the form. Before submission, including after skipping setup, the endpoint returns `{"data":{"completed":false}}`.
 
 ---
 

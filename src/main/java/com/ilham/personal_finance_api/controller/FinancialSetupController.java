@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.ilham.personal_finance_api.dto.FinancialSetupRequest;
 import com.ilham.personal_finance_api.dto.FinancialSetupResponse;
+import com.ilham.personal_finance_api.dto.KokuResearchRequest;
+import com.ilham.personal_finance_api.dto.KokuResearchResponse;
 import com.ilham.personal_finance_api.dto.WebResponse;
 import com.ilham.personal_finance_api.entity.User;
 import com.ilham.personal_finance_api.services.FinancialSetupService;
@@ -21,6 +23,20 @@ public class FinancialSetupController {
 
     @Autowired
     private FinancialSetupService financialSetupService;
+
+    @GetMapping(path = "/api/users/me/reach", produces = MediaType.APPLICATION_JSON_VALUE)
+    public WebResponse<KokuResearchResponse> getResearch(User user) {
+        WebResponse<KokuResearchResponse> response = new WebResponse<>();
+        response.setData(financialSetupService.getResearch(user));
+        return response;
+    }
+
+    @PutMapping(path = "/api/users/me/reach", produces = MediaType.APPLICATION_JSON_VALUE)
+    public WebResponse<KokuResearchResponse> submitResearch(User user, @Valid @RequestBody KokuResearchRequest request) {
+        WebResponse<KokuResearchResponse> response = new WebResponse<>();
+        response.setData(financialSetupService.submitResearch(user, request));
+        return response;
+    }
 
     @GetMapping(
         path = "/api/financial-setup",
