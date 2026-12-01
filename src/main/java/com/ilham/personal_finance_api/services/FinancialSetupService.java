@@ -6,16 +6,21 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.ilham.personal_finance_api.dto.AccountResponse;
 import com.ilham.personal_finance_api.dto.AccountType;
 import com.ilham.personal_finance_api.dto.FinancialSetupRequest;
 import com.ilham.personal_finance_api.dto.FinancialSetupResponse;
+import com.ilham.personal_finance_api.dto.KokuResearchRequest;
+import com.ilham.personal_finance_api.dto.KokuResearchResponse;
 import com.ilham.personal_finance_api.entity.Account;
 import com.ilham.personal_finance_api.entity.User;
 import com.ilham.personal_finance_api.exception.DataAlreadyExistedException;
+import com.ilham.personal_finance_api.repository.KokuResearchRepository;
 import com.ilham.personal_finance_api.repository.UserRepository;
 import com.ilham.personal_finance_api.services.AccountBalanceService.AccountBalance;
 
@@ -38,6 +43,9 @@ public class FinancialSetupService {
     @Autowired
     private Clock clock;
 
+    @Autowired
+    private KokuResearchRepository kokuResearchRepository;
+
     // [MAIN] get setup state
     @Transactional
     public FinancialSetupResponse get(User user) {
@@ -48,16 +56,45 @@ public class FinancialSetupService {
     @Transactional
     public FinancialSetupResponse complete(User user, FinancialSetupRequest request) {
         validationService.validate(request);
-        accountService.ensureDefaultAccounts(user);
-
-        if (!markCompleted(user)) {
+        if (!initializeOpeningBalances(user, request)) {
             throw new DataAlreadyExistedException("Financial setup has already been completed");
+        }
+        return toResponse(user, accountService.getAccounts(user));
+    }
+
+    @Transactional(readOnly = true)
+    public KokuResearchResponse getResearch(User user) {
+        return new KokuResearchResponse(kokuResearchRepository.existsByUserId(user.getId()));
+    }
+
+    @Transactional
+    public KokuResearchResponse submitResearch(User user, KokuResearchRequest request) {
+        validateOtherText("occupation", request.occupation());
+        validateOtherText("moneyChallenge", request.moneyChallenge());
+        validateOtherText("monthlyGoal", request.monthlyGoal());
+
+        FinancialSetupRequest balances = request.openingBalances();
+        initializeOpeningBalances(user, balances);
+        kokuResearchRepository.save(user.getId(), request, orZero(balances.getBalance()), orZero(balances.getSavings()));
+        return new KokuResearchResponse(true);
+    }
+
+    private void validateOtherText(String field, KokuResearchRequest.Choice choice) {
+        if ("OTHER".equals(choice.code()) && (choice.otherText() == null || choice.otherText().isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, field + ".otherText is required for OTHER");
+        }
+    }
+
+    private boolean initializeOpeningBalances(User user, FinancialSetupRequest request) {
+        accountService.ensureDefaultAccounts(user);
+        if (!markCompleted(user)) {
+            return false;
         }
 
         List<Account> accounts = accountService.getAccounts(user);
         accountService.findByType(accounts, AccountType.MAIN).setOpeningBalance(orZero(request.getBalance()));
         accountService.findByType(accounts, AccountType.SAVINGS).setOpeningBalance(orZero(request.getSavings()));
-        return toResponse(user, accounts);
+        return true;
     }
 
     // [MAIN] skip setup; idempoten, saldo awal tetap 0 dan setup yang sudah selesai tidak ditimpa

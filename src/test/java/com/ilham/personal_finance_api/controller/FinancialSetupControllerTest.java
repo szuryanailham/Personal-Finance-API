@@ -67,6 +67,16 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 public class FinancialSetupControllerTest extends AbstractIntegrationTest {
 
+    private static final String RESEARCH_PATH = "/api/users/me/reach";
+    private static final String RESEARCH_BODY = """
+        {
+            "occupation": {"code": "EMPLOYEE"},
+            "moneyChallenge": {"code": "OTHER", "otherText": "Sulit pisah uang usaha dan pribadi"},
+            "monthlyGoal": {"code": "START_SAVING"},
+            "openingBalances": {"balance": 5000000, "savings": 2000000}
+        }
+        """;
+
     private static final String TOKEN = "test";
 
     @Autowired
@@ -110,6 +120,50 @@ public class FinancialSetupControllerTest extends AbstractIntegrationTest {
 
         // dibuat langsung lewat repository: belum punya akun (seperti user lama sebelum migrasi)
         user = createUser("test@gmail.com", TOKEN);
+    }
+
+    @Test
+    void submittingResearchCompletesSetupAndRetryPreservesOpeningBalances() throws Exception {
+        mockMvc.perform(get(RESEARCH_PATH)).andExpect(status().isUnauthorized());
+        mockMvc.perform(withAuth(get(RESEARCH_PATH)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.completed").value(false));
+
+        mockMvc.perform(putResearch(RESEARCH_BODY.replace("Sulit pisah uang usaha dan pribadi", " ")))
+            .andExpect(status().isBadRequest());
+        assertState(getSetup(), false, "0", "0");
+
+        mockMvc.perform(putResearch(RESEARCH_BODY))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.completed").value(true));
+        mockMvc.perform(putResearch(RESEARCH_BODY.replace("5000000", "7000000")))
+            .andExpect(status().isOk());
+        assertState(getSetup(), true, "5000000", "2000000");
+
+        mockMvc.perform(withAuth(get(RESEARCH_PATH)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.completed").value(true));
+        createUser("another@gmail.com", "another-token");
+        mockMvc.perform(get(RESEARCH_PATH).header("Authorization", "Bearer another-token"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.completed").value(false));
+    }
+
+    @Test
+    void skippingSetupLeavesResearchAvailable() throws Exception {
+        assertState(perform(withAuth(post("/api/financial-setup/skip")), status().isOk()), true, "0", "0");
+        mockMvc.perform(withAuth(get(RESEARCH_PATH)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.completed").value(false));
+
+        mockMvc.perform(putResearch(RESEARCH_BODY))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.completed").value(true));
+        assertState(getSetup(), true, "0", "0");
+    }
+
+    private MockHttpServletRequestBuilder putResearch(String body) {
+        return withAuth(put(RESEARCH_PATH)).contentType(MediaType.APPLICATION_JSON).content(body);
     }
 
     private User createUser(String email, String token) {
