@@ -4,6 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Verifikasi Email Kamu</title>
+  <style>
+    @keyframes otp-appear {
+      from { transform: translateY(3px); }
+      to { transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .otp-code { animation: otp-appear 350ms ease-out; }
+    }
+  </style>
 </head>
 <body style="margin:0; padding:0; background-color:#F3F6F2; font-family:Arial, Helvetica, sans-serif; -webkit-text-size-adjust:100%;">
   <div style="display:none; max-height:0; overflow:hidden; opacity:0;">Verifikasi email kamu untuk mulai mengatur keuangan bersama {{app_name}}.</div>
@@ -31,7 +41,10 @@
                 <tr>
                   <td align="center" style="padding:24px 8px; background-color:#F0F7F0; border-radius:12px;">
                     <p style="margin:0 0 12px; color:#68776B; font-size:14px; line-height:20px;">Kode verifikasi kamu</p>
-                    <p dir="ltr" style="margin:0; color:#24834A; font-family:Consolas, 'Courier New', monospace; font-size:32px; line-height:44px; font-weight:700; letter-spacing:6px;">{{otp}}</p>
+                    <p style="margin:0;">
+                      <span class="otp-code" dir="ltr" style="display:inline-block; color:#24834A; font-family:Consolas, 'Courier New', monospace; font-size:32px; line-height:44px; font-weight:700; letter-spacing:6px; cursor:text; -webkit-user-select:all; user-select:all;">{{otp}}</span>
+                    </p>
+                    <p style="margin:8px 0 0; color:#68776B; font-size:13px; line-height:20px;">Pilih angka di atas, lalu salin kodenya.</p>
                   </td>
                 </tr>
               </table>
